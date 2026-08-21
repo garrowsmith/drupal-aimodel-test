@@ -1,0 +1,43 @@
+Port the following Drupal 7 block implementation to Drupal 10. Produce a complete, working Plugin Block class. Requirements: (1) correct @Block annotation with all required keys; (2) dependency injection for all required services — do not use \Drupal:: static calls; (3) correct cache metadata methods (getCacheMaxAge, getCacheTags, getCacheContexts); (4) use entity query API, not db_select or db_query; (5) the block must display the 5 most recently published article nodes as a linked list.
+
+--- BEGIN D7 CODE ---
+<?php
+
+function my_module_block_info() {
+  $blocks['recent_articles'] = array(
+    'info' => t('Recent Articles'),
+    'cache' => DRUPAL_CACHE_GLOBAL,
+  );
+  return $blocks;
+}
+
+function my_module_block_view($delta = '') {
+  $block = array();
+  if ($delta == 'recent_articles') {
+    $block['subject'] = t('Recent Articles');
+    $block['content'] = my_module_get_recent_articles();
+  }
+  return $block;
+}
+
+function my_module_get_recent_articles() {
+  $query = db_select('node', 'n')
+    ->fields('n', array('nid', 'title'))
+    ->condition('n.type', 'article')
+    ->condition('n.status', 1)
+    ->orderBy('n.created', 'DESC')
+    ->range(0, 5)
+    ->execute();
+
+  $items = array();
+  foreach ($query as $row) {
+    $items[] = l($row->title, 'node/' . $row->nid);
+  }
+
+  if (empty($items)) {
+    return t('No articles found.');
+  }
+
+  return theme('item_list', array('items' => $items));
+}
+--- END D7 CODE ---

@@ -1,0 +1,77 @@
+Review the following Drupal 10 PHP code for (a) security vulnerabilities, (b) Drupal coding standards violations, and (c) Drupal best-practice violations. For each issue found, state: the line number or code excerpt, what the issue is, why it is a problem, and the correct fix. Be exhaustive — do not stop at the first issue.
+
+--- BEGIN CODE ---
+<?php
+
+namespace Drupal\my_module\Controller;
+
+use Drupal\Core\Controller\ControllerBase;
+use Symfony\Component\HttpFoundation\Request;
+
+class ArticleController extends ControllerBase {
+
+  public function deleteAuthorArticles(Request $request, int $uid): array {
+    $nids = \Drupal::database()->query(
+      "SELECT nid FROM {node_field_data} WHERE uid = $uid AND type = 'article'"
+    )->fetchCol();
+
+    if (!empty($nids)) {
+      $storage = $this->entityTypeManager()->getStorage('node');
+      $nodes = $storage->loadMultiple($nids);
+      $storage->delete($nodes);
+    }
+
+    return ['#markup' => 'Done'];
+  }
+
+  public function featuredArticles(): array {
+    $query = \Drupal::entityTypeManager()
+      ->getStorage('node')
+      ->getQuery()
+      ->condition('type', 'article')
+      ->condition('field_featured', 1)
+      ->accessCheck(TRUE)
+      ->execute();
+
+    $build['heading'] = [
+      '#markup' => '<h2>Featured Articles</h2>',
+    ];
+
+    $build['list'] = [
+      '#theme' => 'item_list',
+      '#items' => array_keys($query),
+    ];
+
+    return $build;
+  }
+
+  public function searchArticles(): array {
+    $search_term = $_GET['search'] ?? '';
+
+    $query = $this->entityTypeManager()
+      ->getStorage('node')
+      ->getQuery()
+      ->condition('type', 'article')
+      ->condition('title', '%' . $search_term . '%', 'LIKE')
+      ->accessCheck(TRUE)
+      ->execute();
+
+    return [
+      '#markup' => $this->t('Found @count results', ['@count' => count($query)]),
+    ];
+  }
+
+  public function publishNode(int $nid): array {
+    $node = $this->entityTypeManager()->getStorage('node')->load($nid);
+
+    if ($node) {
+      $node->setPublished();
+      $node->save();
+      drupal_set_message(t('Node @nid has been published.', ['@nid' => $nid]));
+    }
+
+    return ['#markup' => ''];
+  }
+
+}
+--- END CODE ---

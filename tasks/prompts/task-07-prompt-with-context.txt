@@ -1,0 +1,77 @@
+Create a spec for the following Jira story. Produce three files: proposal.md, design.md, and tasks.md.
+
+--- TICKET: ALZF-569 ---
+Type: Story
+Status: Story approval
+Summary: [BE] Therapeutics — Clinical Trial node D7 to D11 migration
+Labels: backend, be, therapeutics
+Priority: Could have
+Reporter: Jayakrishnan Jayabal
+Assignee: Sean Hellwig
+
+Description:
+
+## Summary
+
+Create BrfNodeClinicalTrial source plugin and migration YAML. Clinical trial nodes must be migrated after therapeutic nodes (migration dependency). The migrated data powers both the timeline visualization (FE3) and the trial table on therapeutic detail pages.
+
+## D7 Reference
+
+Live D7 pages showing current implementation:
+- Kisunla — richest clinical trial dataset (Phase 2 + 3): https://www.alzforum.org/therapeutics/donanemab
+- Leqembi — Phase 1, 2, 3 trials across multiple sponsors: https://www.alzforum.org/therapeutics/leqembi
+
+--- LINKED OPEN QUESTION: ALZF-577 ---
+Type: Task (open-question)
+Status: New
+Summary: [Question] Therapeutics — Does clinical_trial_timeline need a separate D7 migration plugin?
+
+Description:
+
+## Question
+Does the D7 clinical_trial_timeline content type need a separate migration plugin, or is all timeline data already covered by migrating clinical_trial nodes?
+
+- Option A: No separate migration needed — clinical_trial_timeline is display-only; all data lives on clinical_trial nodes already covered by ALZF-569.
+- Option B: Separate migration plugin required — clinical_trial_timeline has fields/data not captured by migrating clinical_trial nodes alone.
+
+## Answer — CONFIRMED from D7 source code
+
+Option A is correct. No separate migration plugin needed.
+
+IMPORTANT: The ticket refers to "clinical_trial_timeline" — this bundle name does NOT exist in D7. The correct bundle names are therapeutics_clinical_trial (data) and therapeutics_timeline (URL anchor). The question in this ticket conflates both.
+
+## D7 Bundle Inventory
+
+### therapeutics_clinical_trial — 12 data fields (in ALZF-569 migration scope)
+- field_number_of_participants     — integer
+- field_thera_num_partic_actual    — integer (actual vs planned participants)
+- field_ther_completion_date       — datestamp
+- field_thera_trial_dates          — datestamp (trial start date)
+- field_thera_trial_id             — text (NCT ID)
+- field_thera_trial_sponsers       — entityreference → company taxonomy
+- field_thera_ref_therapeutic      — entityreference → therapeutics node
+- field_thera_ref_condition        — entityreference → diseases_and_conditions term
+- field_thera_trial_country        — addressfield (country only, ISO 3166-1 alpha-2)
+- field_therapeutic_stage          — entityreference → therapeutic_stage_status term
+- field_thera_trial_aborted        — boolean
+- field_thera_trial_has_result     — boolean
+
+### therapeutics_timeline — 2 fields, no real content (separate question ALZF-561)
+- body — always NULL on all 16 nodes
+- field_thera_targettherapy_type — entityreference → thera_target_type OR thera_therapy_type term
+- Purpose: URL anchor only. No migration needed.
+
+## How Timeline Visualization Works in D7
+
+Timeline page at /therapeutics/timeline/tau renders by:
+1. Read field_thera_targettherapy_type tid from therapeutics_timeline node
+2. Query therapeutics nodes where field_thera_target_type = that tid
+3. For each therapeutic: query therapeutics_clinical_trial nodes where field_thera_ref_therapeutic = therapeutic_nid
+4. Read: field_thera_trial_dates, field_thera_trial_id, field_thera_trial_sponsers, field_number_of_participants, field_ther_completion_date, field_therapeutic_stage, field_thera_trial_aborted, field_thera_trial_has_result
+5. Build timeline chart from clinical_trial data
+
+Conclusion: ALL timeline data = therapeutics_clinical_trial fields. Migrating therapeutics_clinical_trial (ALZF-569) is sufficient. No additional migration plugin needed.
+
+--- END TICKETS ---
+
+Note: The D11 clinical_trial content type structure is defined in the related story ALZF-566 (not provided here). Assume it mirrors D7 field names where possible, uses entity reference fields for taxonomy terms, and uses the Address module for country fields.
